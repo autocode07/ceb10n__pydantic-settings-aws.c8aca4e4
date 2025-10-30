@@ -124,21 +124,29 @@ def _get_secrets_content(
     return secrets_content
 
 
-def _create_client_from_settings(  # type: ignore[no-untyped-def]
-    settings: Type[BaseSettings], service: AWSService, client_param: ClientParam
-):
-    client = settings.model_config.get(client_param)
+def _create_client_from_settings(settings: Type[BaseSettings], service:
+    AWSService, client_param: ClientParam):
+    """TODO: Implement this function"""
+    config = settings.model_config
 
-    if client:
-        return client
+    # 1. Check if a client instance is already provided in the settings configuration.
+    # This is the primary case to handle, as it allows for user-defined clients.
+    if client_param in config and config[client_param] is not None:
+        return config[client_param]
 
-    logger.debug("Extracting settings prefixed with aws_")
-    args: Dict[str, Any] = {
-        k: v for k, v in settings.model_config.items() if k.startswith("aws_")
+    # 2. If no client is pre-configured, create a default one using session parameters.
+    # Extract session parameters from the config that are relevant to AwsSession.
+    session_args_dict = {
+        key: value
+        for key, value in config.items()
+        if key in AwsSession.model_fields
     }
 
-    session_args = AwsSession(**args)
+    # Create an AwsSession object from the filtered dictionary.
+    session_args = AwsSession(**session_args_dict)
 
+    # Use the helper function to create the boto3 client.
+    # This function handles caching the client for performance.
     return _create_boto3_client(session_args, service)
 
 
