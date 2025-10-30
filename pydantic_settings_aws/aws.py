@@ -62,12 +62,6 @@ def get_secrets_content(settings: Type[BaseSettings]) -> Dict[str, Any]:
 
     secrets_content = _get_secrets_content(secret_response)
 
-    if not secrets_content:
-        logger.warning(
-            "Secrets content was not present neither in SecretString nor SecretBinary"
-        )
-        raise ValueError("Could not get secrets content")
-
     try:
         return json.loads(secrets_content)
     except json.decoder.JSONDecodeError as json_err:
