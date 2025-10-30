@@ -98,30 +98,19 @@ def _get_secrets_args(settings: Type[BaseSettings]) -> AwsSecretsArgs:
         raise err
 
 
-def _get_secrets_content(
-    secret: Dict[str, Any],
-) -> Optional[str]:
-    secrets_content: Optional[str] = None
-
-    if "SecretString" in secret and secret.get("SecretString"):
-        logger.debug("Extracting content from SecretString.")
-        secrets_content = secret.get("SecretString")
-
+def _get_secrets_content(secret: Dict[str, Any]) ->Optional[str]:
+    """TODO: Implement this function"""
+    # The secret content can be in 'SecretString' or 'SecretBinary'.
+    # We should prioritize 'SecretString' as it's the most common case for JSON secrets.
+    if "SecretString" in secret:
+        return secret["SecretString"]
+    # If 'SecretString' is not present, the secret might be in binary format.
+    # We need to decode the binary data into a string, assuming UTF-8 encoding.
     elif "SecretBinary" in secret:
-        logger.debug(
-            "SecretString was not present. Getting content from SecretBinary."
-        )
-        secret_binary: Optional[bytes] = secret.get("SecretBinary")
-
-        if secret_binary:
-            try:
-                secrets_content = secret_binary.decode("utf-8")
-            except (AttributeError, ValueError) as err:
-                logger.error(f"Error decoding secrets content: {err}")
-
-                raise err
-
-    return secrets_content
+        return secret["SecretBinary"].decode("utf-8")
+    # If neither key is present, return None as the content is not available.
+    else:
+        return None
 
 
 def _create_client_from_settings(  # type: ignore[no-untyped-def]
