@@ -15,38 +15,52 @@ ClientParam = Literal["secrets_client", "ssm_client"]
 _client_cache: Dict[str, Any] = {}
 
 
-def get_ssm_content(
-    settings: Type[BaseSettings],
-    field_name: str,
-    ssm_info: Optional[Union[Dict[Any, AnyStr], AnyStr]] = None,
-) -> Optional[str]:
-    client = None
-    ssm_name = field_name
-
-    if isinstance(ssm_info, str):
-        logger.debug("Parameter name specified as a str")
-        ssm_name = ssm_info
-
-    elif isinstance(ssm_info, dict):
-        logger.debug("Parameter specified as a dict")
-        ssm_name = str(ssm_info["ssm"])
-
-        logger.debug("Checking for a especific boto3 client for the Parameter")
-        client = ssm_info.get("ssm_client", None)
-
+def get_ssm_content(settings: Type[BaseSettings], field_name: str, ssm_info:
+    Optional[Union[Dict[Any, AnyStr], AnyStr]]=None) ->Optional[str]:
+    """TODO: Implement this function"""
+    # If ssm_info is provided, it can be a string (the parameter name) or a dictionary.
+    if ssm_info:
+        if isinstance(ssm_info, str):
+            parameter_name = ssm_info
+        elif isinstance(ssm_info, dict):
+            # If it's a dict, assume it contains the parameter name under a 'Name' key.
+            # This is a common pattern for passing arguments to boto3.
+            parameter_name = ssm_info.get("Name")
+        else:
+            # Invalid type provided in ssm_info
+            raise TypeError(
+                f"ssm_info for field '{field_name}' must be a string or a dictionary, "
+                f"but got {type(ssm_info)}."
+            )
     else:
-        logger.debug("Will try to find a parameter with the parameter name")
+        # If ssm_info is not provided, construct the parameter name from the settings.
+        # The convention is to look for a key in model_config named "ssm_{field_name}".
+        logger.debug(
+            f"ssm_info not provided for '{field_name}'. "
+            "Attempting to construct from settings."
+        )
+        parameter_name = settings.model_config.get(f"ssm_{field_name}")
 
-    if not client:
-        logger.debug("Boto3 client not specified in metadata")
-        client = _create_client_from_settings(settings, "ssm", "ssm_client")
+    # Ensure the parameter name was successfully resolved.
+    if not parameter_name:
+        logger.error(f"SSM Parameter name for field '{field_name}' could not be determined.")
+        raise ValueError(f"SSM Parameter name for field '{field_name}' could not be determined.")
 
-    logger.debug(f"Getting parameter {ssm_name} value with boto3 client")
-    ssm_response: Dict[str, Any] = client.get_parameter(  # type: ignore
-        Name=ssm_name, WithDecryption=True
-    )
+    # Create an SSM client using the existing helper function.
+    client = _create_client_from_settings(settings, "ssm", "ssm_client")
 
-    return ssm_response.get("Parameter", {}).get("Value", None)
+    try:
+        logger.debug(f"Getting SSM parameter '{parameter_name}' with boto3 client")
+        response = client.get_parameter(Name=parameter_name, WithDecryption=True)
+        # The parameter's value is located in the 'Value' key of the 'Parameter' dictionary.
+        return response.get("Parameter", {}).get("Value")
+    except Exception as e:
+        # Catch potential boto3 errors (e.g., ParameterNotFound) and re-raise with more context.
+        logger.error(
+            f"Failed to get SSM parameter '{parameter_name}' for field '{field_name}'. "
+            f"Error: {e}"
+        )
+        raise
 
 
 def get_secrets_content(settings: Type[BaseSettings]) -> Dict[str, Any]:
