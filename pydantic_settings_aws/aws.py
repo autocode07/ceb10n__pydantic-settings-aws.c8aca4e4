@@ -68,14 +68,6 @@ def get_secrets_content(settings: Type[BaseSettings]) -> Dict[str, Any]:
         )
         raise ValueError("Could not get secrets content")
 
-    try:
-        return json.loads(secrets_content)
-    except json.decoder.JSONDecodeError as json_err:
-        logger.error(
-            f"The content of the secrets manager must be a valid json: {json_err}"
-        )
-        raise json_err
-
 
 def _get_secrets_args(settings: Type[BaseSettings]) -> AwsSecretsArgs:
     logger.debug(
