@@ -103,24 +103,6 @@ def _get_secrets_content(
 ) -> Optional[str]:
     secrets_content: Optional[str] = None
 
-    if "SecretString" in secret and secret.get("SecretString"):
-        logger.debug("Extracting content from SecretString.")
-        secrets_content = secret.get("SecretString")
-
-    elif "SecretBinary" in secret:
-        logger.debug(
-            "SecretString was not present. Getting content from SecretBinary."
-        )
-        secret_binary: Optional[bytes] = secret.get("SecretBinary")
-
-        if secret_binary:
-            try:
-                secrets_content = secret_binary.decode("utf-8")
-            except (AttributeError, ValueError) as err:
-                logger.error(f"Error decoding secrets content: {err}")
-
-                raise err
-
     return secrets_content
 
 
